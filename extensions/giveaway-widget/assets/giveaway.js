@@ -653,11 +653,31 @@
     if (input) { input.focus(); input.scrollIntoView({ block: "center", behavior: "smooth" }); }
   };
 
+  // Cloudflare's bot check (~2 MB) is only fetched once someone can actually use the form: when the
+  // form scrolls into view (or the popup opens) or they tap into it. Pages where nobody enters never load it.
+  var turnstileLoad = null;
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve();
+    if (!turnstileLoad) {
+      turnstileLoad = new Promise(function (ok) {
+        var s = document.createElement("script");
+        s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        s.async = true;
+        s.onload = ok;
+        s.onerror = function () { turnstileLoad = null; ok(); };
+        document.head.appendChild(s);
+      });
+    }
+    return turnstileLoad;
+  }
+
   Widget.prototype.mountTurnstile = function (box, onToken) {
     var siteKey = this.data.turnstileSiteKey;
     if (!siteKey) return;
+    var started = false;
     var tries = 0;
     var mount = function () {
+      if (box.__tsId !== undefined || !box.isConnected) return;
       if (!window.turnstile) { tries += 1; if (tries < 50) window.setTimeout(mount, 200); return; }
       box.__tsId = window.turnstile.render(box, {
         sitekey: siteKey,
@@ -666,7 +686,21 @@
         "expired-callback": function () { onToken(""); },
       });
     };
-    mount();
+    var form = box.closest("form") || box;
+    var io = null;
+    var start = function () {
+      if (started) return;
+      started = true;
+      if (io) io.disconnect();
+      form.removeEventListener("focusin", start);
+      loadTurnstile().then(mount);
+    };
+    box.__pcgStartTs = start;
+    form.addEventListener("focusin", start);
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) start(); });
+      io.observe(form);
+    } else start();
   };
 
   // US-only giveaways: a required "I live in the US" box on both sign-up forms (checked on the server too).
@@ -847,7 +881,8 @@
         button.disabled = true;
         // The bot check runs in the background; wait for it (up to 8s) rather than sending the
         // entry without its token, which would be refused.
-        if (self.data.turnstileSiteKey && window.turnstile && !turnstileToken && !e.__waited) {
+        if (self.data.turnstileSiteKey && !turnstileToken && !e.__waited) {
+          if (turnstileBox.__pcgStartTs) turnstileBox.__pcgStartTs();
           var waited = 0, label = button.textContent;
           button.textContent = "One Moment…";
           var again = function () {
@@ -1553,15 +1588,50 @@
     ]);
   };
 
+  // The popup's widget sits in a closed dialog, so it waits until the page has finished loading and the
+  // browser is idle (or until someone reaches for the popup) instead of competing with the page itself.
+  function later(root, run) {
+    var pop = root.closest(".pcg-pop");
+    if (!pop || root.closest("dialog[open]")) { run(); return; }
+    var done = false;
+    var go = function () {
+      if (done) return;
+      done = true;
+      pop.removeEventListener("pointerdown", go, true);
+      pop.removeEventListener("focusin", go, true);
+      run();
+    };
+    pop.addEventListener("pointerdown", go, true);
+    pop.addEventListener("focusin", go, true);
+    var idle = function () {
+      if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 3000 });
+      else window.setTimeout(go, 1500);
+    };
+    if (document.readyState === "complete") idle();
+    else window.addEventListener("load", idle, { once: true });
+    // The dialog can also open from a #daily-giveaway link or on its own.
+    var dlg = root.closest("dialog");
+    if (dlg && typeof MutationObserver !== "undefined") {
+      var mo = new MutationObserver(function () { if (dlg.open) { mo.disconnect(); go(); } });
+      mo.observe(dlg, { attributes: true, attributeFilter: ["open"] });
+    }
+  }
+
+  function start(root) {
+    if (root.__pcg) return;
+    root.__pcg = new Widget(root);
+    root.__pcg.load();
+    document.addEventListener("pcg:entered", function (e) {
+      var w = root.__pcg;
+      if (e.detail && e.detail.root !== root && w && !(w.data && w.data.entrant)) w.load();
+    });
+  }
+
   function boot() {
     document.querySelectorAll("[data-pcg]").forEach(function (root) {
-      if (root.__pcg) return;
-      root.__pcg = new Widget(root);
-      root.__pcg.load();
-      document.addEventListener("pcg:entered", function (e) {
-        var w = root.__pcg;
-        if (e.detail && e.detail.root !== root && w && !(w.data && w.data.entrant)) w.load();
-      });
+      if (root.__pcg || root.__pcgWait) return;
+      root.__pcgWait = true;
+      later(root, function () { start(root); });
     });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
