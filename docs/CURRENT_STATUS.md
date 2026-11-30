@@ -17,6 +17,11 @@ deployed `8af9e1e` (SUCCESS)._
 - **Monthly**: still on GiveawayNinja (/pages/monthly-giveaway, "30th Celebration UPC Case", draw Nov 1). The app has a
   one-click preset `New monthly (GiveawayNinja setup)` (`/app/campaigns/new?type=monthly`), not yet created/migrated.
 
+## Faster storefront: bot check loads on use (LIVE 2026-11-29 ~7:05 PM CT: Railway 971c7f1 + Shopify app version poke-collect-giveaways-42, PR #33)
+- The daily popup embed and giveaway block no longer load Cloudflare Turnstile (~2 MB) on every page. giveaway.js loads it when a sign-up form scrolls into view, the popup opens, or someone taps into the form. Submit still waits up to 8 s for the token.
+- The popup's hidden widget starts after window load plus idle, or at once on pointerdown/focus in the popup or when the dialog opens. Page widgets (giveaway page, hosted page, admin preview) start immediately.
+- Verified live: no challenges.cloudflare.com request on page load; the launcher appears; opening it loads the widget and then Turnstile.
+
 ## Cardbit tasks look (LIVE 2026-11-27 ~2:15 PM CT: Railway 110d32d + Shopify app version poke-collect-giveaways-41)
 - Widget: any follow/visit task whose label or link names Cardbit shows the Cardbit emblem (inlined webp, from
   cardbit.com brand-emblem) with a small network badge; one pointing at cardbit.com (Become A Cardbit Founder) gets a
