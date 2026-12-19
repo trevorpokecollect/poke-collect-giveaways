@@ -625,6 +625,9 @@
       var finished = !!done[a.id];
       var isLocked = locked && !a.mandatory;
       var error = el("p", { class: "pcg__error", role: "alert" });
+      // The Whatnot step: tapping only opens the invite; the username they signed up with unlocks it.
+      var whatnotStep = platform === "whatnot" && a.type === "SOCIAL_FOLLOW" && !(a.config && a.config.daily);
+      var needName = whatnotStep && !!(self.data && self.data.whatnotNameNeeded);
       var pts = el("span", { class: "pcg__soc-pts" }, finished ? [icon("check"), document.createTextNode(" +" + a.entries)] : [document.createTextNode("+" + a.entries)]);
       var btn = el("button", {
         class: "pcg__soc pcg__soc--" + platform + (cardbit ? " pcg__soc--cb" + (platform === "other" ? " pcg__soc--cardbit" : "") : "") + (finished ? " pcg__soc--done" : "") + (a.mandatory ? " pcg__soc--req" : ""),
@@ -636,14 +639,47 @@
           if (url) { openExternal(url); self.followClick(a); }
           if (finished) return;
           if (isLocked) { error.textContent = "Complete the required step first to unlock this one."; return; }
+          if (needName) return;
           self.submitAction(a, {}, { error: error, button: btn }).catch(function () {});
         },
       }, [cardbit ? cardbitIcon(platform) : icon(platform), el("span", { class: "pcg__soc-name" }, [
         tc(a.label),
         a.mandatory && !finished ? el("small", { class: "pcg__soc-req", text: "Required To Enter" }) : null,
       ]), pts]);
-      return el("li", { class: a.mandatory ? "pcg__socials-req" : null }, [btn, error]);
+      var extra = entrant && whatnotStep ? (finished ? self.whatnotReopen(a) : needName ? self.whatnotNameForm(a, error) : null) : null;
+      return el("li", { class: a.mandatory || extra ? "pcg__socials-req" : null }, [btn, extra, error]);
     }));
+  };
+
+  // Under the Whatnot step: the username they signed up with unlocks it (Enter works too).
+  Widget.prototype.whatnotNameForm = function (a, error) {
+    var self = this;
+    var id = nextId("wn");
+    var input = el("input", { class: "pcg__input pcg__wn-input", id: id, type: "text", name: "whatnot-username", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", enterkeyhint: "go", maxlength: "200", placeholder: "Whatnot Username" });
+    var go = el("button", { class: "pcg__btn pcg__btn--small", type: "submit", text: "Unlock Entry" });
+    return el("form", {
+      class: "pcg__inline-form pcg__wn",
+      novalidate: true,
+      onsubmit: function (e) {
+        e.preventDefault();
+        if (!input.value.trim()) { error.textContent = "Type the Whatnot username you signed up with."; input.focus(); return; }
+        self.submitAction(a, { username: input.value }, { error: error, button: go }).catch(function () { input.focus(); });
+      },
+    }, [
+      el("label", { class: "pcg__question", for: id, text: "Signed Up? Type Your Whatnot Username" }),
+      el("div", { class: "pcg__row" }, [input, go]),
+      el("p", { class: "pcg__hint", text: "Use the Whatnot account you just made with our invite. One account per Whatnot username." }),
+    ]);
+  };
+
+  // Under the checked Whatnot step: back to the invite. Awards nothing and makes no server call.
+  Widget.prototype.whatnotReopen = function (a) {
+    var url = (a.config && a.config.url) || a.url;
+    if (!url) return null;
+    return el("p", { class: "pcg__hint pcg__wn-again" }, [
+      "Didn't finish signing up on Whatnot? ",
+      el("button", { class: "pcg__linkbtn", type: "button", text: "Open the invite", onclick: function () { openExternal(url); } }),
+    ]);
   };
 
   Widget.prototype.focusEmail = function (text) {

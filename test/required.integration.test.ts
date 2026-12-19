@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+// The Whatnot step needs a username (see whatnot-username.integration.test.ts).
+const wn = () => ({
+  username: `trainer${Math.random().toString(36).slice(2, 10)}`,
+});
+
 // Required steps keep entrants out of the draw until done. Runs when DATABASE_URL is set.
 const enabled = !!process.env.DATABASE_URL;
 
@@ -113,7 +118,7 @@ describe.skipIf(!enabled)("required steps to enter", async () => {
         await completeAction(
           issueEntrantToken(ids[name], campaignId),
           whatnotId,
-          {},
+          wn(),
         ),
       ).toMatchObject({ ok: true, awarded: true });
     // Misty skipped Whatnot; Brock never ticked the email box.

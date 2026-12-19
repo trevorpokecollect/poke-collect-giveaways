@@ -166,6 +166,15 @@ model Entrant {
   emailWasSubscribed Boolean?
   smsWasSubscribed   Boolean?
   listsCheckedAt     DateTime?
+  // Whatnot step: the username they signed up with (as typed) and its lower-case key, unique per
+  // shop (whatnotShop is set together with the key). Never looked up on Whatnot at entry.
+  whatnotUsername    String?
+  whatnotUsernameKey String?
+  whatnotShop        String?
+  // For a later sample check of public Whatnot profiles (reporting only; never changes entries).
+  whatnotCheck       String?
+  whatnotCheckNote   String?
+  whatnotCheckedAt   DateTime?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
@@ -176,6 +185,7 @@ model Entrant {
   wins        Winner[]
 
   @@unique([campaignId, emailNormalized])
+  @@unique([whatnotShop, whatnotUsernameKey])
   @@index([campaignId, status])
   @@index([campaignId, ipHash])
   @@index([campaignId, subnetHash])

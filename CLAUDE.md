@@ -18,7 +18,8 @@ Checkout UI extension `extensions/giveaway-thank-you` · Resend (email) · Klavi
   `dayTickets`). Purchase entries are dated at the order's placed time; rollbacks/voids at the original entry's day;
   imports/manual adjustments at the time added. Locked by `test/daily-window.integration.test.ts`.
 - **Eligibility** also needs every mandatory action done and the email opt-in when `requireEmailConsent` is on
-  (`onlyFullyEntered` in `ledger.server.ts`).
+  (`onlyFullyEntered` in `ledger.server.ts`). Imports and the free alternate method of entry (ALTERNATE_ENTRY) count as
+  every required action done, so free entry never needs Whatnot.
 - **Time math**: 9pm ET = 01:00Z next day. Never derive store dates from `drawAt.toISOString()`; use `periodFor` /
   `periodForKey` / `addDays` in `app/lib/daily.ts` (the widget's "Tomorrow" uses server-sent `daily.tomorrow`).
 - **Linked giveaways** (`settings.linkedSlug`): one sign-up enters daily + monthly; never build features that split
@@ -33,7 +34,8 @@ Checkout UI extension `extensions/giveaway-thank-you` · Resend (email) · Klavi
   header logo — bare `.pcg` rules break the logo and the widget. Never style bare `.pcg`.
 - **Storefront copy: Title Case on buttons/titles/headers/sub text** (`tc()` in giveaway.js for merchant labels); full
   sentences, errors and consent/SMS text stay sentence case. **Never show prize value/price** on the storefront.
-- **SMS consent is optional** (never required to enter). Required steps = email opt-in, name (first+last), Whatnot follow.
+- **SMS consent is optional** (never required to enter). Required steps = email opt-in, name (first+last), Whatnot step (invite + the Whatnot
+  username they signed up with; never looked up on Whatnot; `GIVEAWAY_WHATNOT_USERNAME=off` = tap-only).
 - **Repo is PUBLIC on GitHub — never commit secrets.** Only `TURNSTILE_SITE_KEY`-style public values may appear.
 - Don't change app code during docs-only tasks; don't deploy without Trevor's explicit "deploy".
 

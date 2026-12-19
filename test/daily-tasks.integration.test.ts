@@ -8,6 +8,11 @@ import {
   vi,
 } from "vitest";
 
+// The Whatnot step needs a username (see whatnot-username.integration.test.ts).
+const wn = () => ({
+  username: `trainer${Math.random().toString(36).slice(2, 10)}`,
+});
+
 // The draw code imports the Shopify app config, which needs env this test doesn't use.
 vi.mock("../app/shopify.server", () => ({ unauthenticated: {} }));
 
@@ -135,7 +140,7 @@ describe.skipIf(!process.env.DATABASE_URL)("daily tasks", async () => {
     let r = await completeAction(g.token, ids.bookmark, {});
     expect(r.ok).toBe(false);
     for (const label of ["Whatnot", "Discord", "Facebook"])
-      expect((await completeAction(g.token, g.by(label), {})).ok).toBe(true);
+      expect((await completeAction(g.token, g.by(label), wn())).ok).toBe(true);
     r = await completeAction(g.token, ids.bookmark, {});
     expect(r.ok).toBe(false);
     let state = await entrantState(g.token);
@@ -250,7 +255,7 @@ describe.skipIf(!process.env.DATABASE_URL)("daily tasks", async () => {
       (await completeAction(n.token, n.by("Bookmark Our Next Show"), {})).ok,
     ).toBe(false);
     for (const label of ["Whatnot", "Discord", "Facebook", "Instagram"])
-      await completeAction(n.token, n.by(label), {});
+      await completeAction(n.token, n.by(label), wn());
     const r = await completeAction(n.token, n.by("Bookmark Our Next Show"), {});
     expect(r.ok && r.awarded).toBe(true);
     expect(await db.entryEvent.count({ where: { campaignId: g.c.id } })).toBe(

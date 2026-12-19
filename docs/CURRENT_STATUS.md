@@ -17,6 +17,25 @@ deployed `8af9e1e` (SUCCESS)._
 - **Monthly**: still on GiveawayNinja (/pages/monthly-giveaway, "30th Celebration UPC Case", draw Nov 1). The app has a
   one-click preset `New monthly (GiveawayNinja setup)` (`/app/campaigns/new?type=monthly`), not yet created/migrated.
 
+## Whatnot username step (BUILT 2026-12-19, branch `claude/whatnot-username`, NOT deployed — waiting on Trevor's "deploy")
+- Why: many people tapped the Whatnot invite, got +100 and never finished signing up (referral sign-ups ~40% of taps).
+- Widget: tapping "Follow Us On Whatnot" only opens the invite (whatnot.com/invite/pokecollectcards). Under it: "Signed
+  Up? Type Your Whatnot Username" + "Unlock Entry" (Enter works; 16px input so iPhone doesn't zoom) and the note "Use the
+  Whatnot account you just made with our invite. One account per Whatnot username." Once done: a "Didn't finish signing
+  up on Whatnot? Open the invite" link under the checked card (opens the invite only, no server call).
+- Server (`claimWhatnotStep` in actions.server.ts, rules in `app/lib/whatnot-username.ts`): trims, strips @, takes NAME from
+  whatnot.com/user/NAME or whatnot.com/NAME; 3-40 letters/numbers/. - _, no symbol first/last; refuses our names and
+  placeholders; refuses a name linked to another person (different email) in the same shop. Saved as typed
+  (`Entrant.whatnotUsername`) + lower-case `whatnotUsernameKey` + `whatnotShop`, UNIQUE (whatnotShop, whatnotUsernameKey).
+  Check, save and award run in one transaction holding advisory locks on the entrant and the name. Award = same +100,
+  same dedupe key as the old tap. NEVER looks the name up on Whatnot.
+- Earlier completions keep the step; a name they send later is saved if they have none (nothing awarded).
+- Off switch: Railway variable `GIVEAWAY_WHATNOT_USERNAME=off` → tap-only again, no deploy. State JSON has `whatnotNameNeeded`.
+- Columns `whatnotCheck`, `whatnotCheckNote`, `whatnotCheckedAt` reserved for a later reporting-only sample check.
+- Free alternate method of entry (ALTERNATE_ENTRY) now counts as having done the required steps, so it never needs Whatnot.
+- Rules generator adds a "Whatnot step" paragraph (free account, username, one per username, we may view the public profile).
+- Deploy: migration `20261219160000_whatnot_username` (nullable columns + unique index only), Railway, then `shopify app deploy`.
+
 ## Faster storefront: bot check loads on use (LIVE 2026-11-29 ~7:05 PM CT: Railway 971c7f1 + Shopify app version poke-collect-giveaways-42, PR #33)
 - The daily popup embed and giveaway block no longer load Cloudflare Turnstile (~2 MB) on every page. giveaway.js loads it when a sign-up form scrolls into view, the popup opens, or someone taps into the form. Submit still waits up to 8 s for the token.
 - The popup's hidden widget starts after window load plus idle, or at once on pointerdown/focus in the popup or when the dialog opens. Page widgets (giveaway page, hosted page, admin preview) start immediately.

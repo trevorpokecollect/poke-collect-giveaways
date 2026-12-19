@@ -72,7 +72,8 @@ export async function enteredToday(entrantId: string, opensAt: Date) {
  * Keeps only entrants who finished entering: every required action done and, when the giveaway
  * requires it, the email opt-in ticked. Until then their entries don't count in a draw.
  * People imported from GiveawayNinja did its required steps there, so an IMPORT event counts
- * as every required action done (they still need the email opt-in).
+ * as every required action done (they still need the email opt-in). So does the free alternate
+ * method of entry (ALTERNATE_ENTRY), which never needs the online steps such as Whatnot.
  */
 export async function onlyFullyEntered<T extends { entrantId: string }>(
   campaignId: string,
@@ -105,8 +106,19 @@ export async function onlyFullyEntered<T extends { entrantId: string }>(
       distinct: ["entrantId", "actionId"],
       select: { entrantId: true },
     });
+    // The free alternate method of entry must not need the online steps (e.g. Whatnot).
+    const amoeIds = campaign.actions
+      .filter((a) => a.type === "ALTERNATE_ENTRY")
+      .map((a) => a.id);
     const imported = await tx.entryEvent.findMany({
-      where: { campaignId, entrantId: { in: [...ok] }, source: "IMPORT" },
+      where: {
+        campaignId,
+        entrantId: { in: [...ok] },
+        OR: [
+          { source: "IMPORT" },
+          ...(amoeIds.length ? [{ actionId: { in: amoeIds } }] : []),
+        ],
+      },
       distinct: ["entrantId"],
       select: { entrantId: true },
     });

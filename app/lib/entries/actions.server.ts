@@ -1,11 +1,17 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { ActionType } from "@prisma/client";
+import type { ActionType, Campaign } from "@prisma/client";
 import db from "../../db.server";
 import { normalizeEmail } from "../bot/email";
 import { hit } from "../bot/rate-limit.server";
 import { checkOtp } from "../otp.server";
 import { issueEntrantToken, readEntrantToken } from "../token.server";
 import { award, entrantTotal } from "./ledger.server";
+import {
+  checkWhatnotUsername,
+  isWhatnotStep,
+  whatnotNameRequired,
+  WHATNOT_NAME_ERRORS,
+} from "../whatnot-username";
 import {
   answerMatches,
   entriesBreakdown,
@@ -349,6 +355,8 @@ export interface ActionPayload {
   /** SMS_OPTIN: the mobile number, and whether the consent box was checked. */
   phone?: string;
   consent?: boolean;
+  /** Whatnot step: the Whatnot username they signed up with (or a pasted profile link). */
+  username?: string;
 }
 
 const fail = (error: string, attemptsLeft?: number) => ({
@@ -470,6 +478,18 @@ export async function completeAction(
       if (elapsed + VIDEO_GRACE_MS < CONFIRM_WAIT_S * 1000)
         return fail("Give it a few seconds, then tap again.");
     }
+  }
+
+  // The Whatnot step needs the username they signed up with (unless switched off).
+  if (isWhatnotStep(action) && whatnotNameRequired()) {
+    const r = await claimWhatnotStep(
+      entrant,
+      action,
+      payload.username,
+      done.has(action.id),
+    );
+    if (!r.ok) return fail(r.error);
+    return { ok: true as const, awarded: r.awarded, entries: r.entries };
   }
 
   const answer = payload.answer?.trim() ?? "";
@@ -610,6 +630,105 @@ export async function completeAction(
   return {
     ok: true as const,
     awarded,
+    entries: await entrantTotal(entrant.id),
+  };
+}
+
+type StepEntrant = { id: string; emailNormalized: string };
+type StepAction = {
+  id: string;
+  campaignId: string;
+  entries: number;
+  repeatable: boolean;
+  campaign: Pick<Campaign, "shop" | "settings" | "timezone">;
+};
+
+// Serializes Whatnot claims per entrant and per username for the rest of the transaction.
+const lockKey = (tx: Pick<typeof db, "$queryRaw">, key: string) =>
+  tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtext(${key}))) AS l`;
+
+/**
+ * The Whatnot step: checks the typed username (format, our own names, not linked to someone
+ * else), saves it if the entrant has none yet, and awards the step's entries once, all in one
+ * transaction holding a lock on the username so two accounts can't claim it at the same time.
+ * The name is never looked up on Whatnot. Already done (e.g. before usernames were asked for):
+ * the step stays done and a name is only saved.
+ */
+export async function claimWhatnotStep(
+  entrant: StepEntrant,
+  action: StepAction,
+  rawUsername: unknown,
+  alreadyDone: boolean,
+) {
+  const name = checkWhatnotUsername(rawUsername);
+  if (!name.ok) return fail(name.error);
+  const shop = action.campaign.shop;
+  const dedupeKey = actionDedupeKey(
+    action.id,
+    entrant.id,
+    repeatSuffix(action.campaign, action.repeatable),
+  );
+  let outcome: { taken: boolean; awarded: boolean };
+  try {
+    outcome = await db.$transaction(async (tx) => {
+      await lockKey(tx, `pcg-whatnot-entrant:${entrant.id}`);
+      await lockKey(tx, `pcg-whatnot-name:${shop}:${name.key}`);
+      const holder = await tx.entrant.findFirst({
+        where: { whatnotShop: shop, whatnotUsernameKey: name.key },
+        select: { id: true, emailNormalized: true },
+      });
+      // Linked to a different person (another email). The same person's entry in another
+      // giveaway may hold it; they can use it here too.
+      if (
+        holder &&
+        holder.id !== entrant.id &&
+        holder.emailNormalized !== entrant.emailNormalized
+      )
+        return { taken: true, awarded: false };
+      if (!holder) {
+        // Kept only if they don't have one yet.
+        await tx.entrant.updateMany({
+          where: { id: entrant.id, whatnotUsernameKey: null },
+          data: {
+            whatnotUsername: name.username,
+            whatnotUsernameKey: name.key,
+            whatnotShop: shop,
+          },
+        });
+      }
+      const awarded = alreadyDone
+        ? false
+        : await award(
+            {
+              campaignId: action.campaignId,
+              entrantId: entrant.id,
+              entries: action.entries,
+              source: "ACTION",
+              actionId: action.id,
+              dedupeKey,
+            },
+            tx,
+          );
+      return { taken: false, awarded };
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code !== "P2002") throw e;
+    // A unique key stopped a race the locks didn't cover: either the step was just awarded
+    // (double tap) or the name was just linked by someone else.
+    const event = await db.entryEvent.findUnique({
+      where: {
+        campaignId_dedupeKey: { campaignId: action.campaignId, dedupeKey },
+      },
+      select: { id: true },
+    });
+    if (!event) return fail(WHATNOT_NAME_ERRORS.taken);
+    outcome = { taken: false, awarded: false };
+  }
+  if (outcome.taken) return fail(WHATNOT_NAME_ERRORS.taken);
+  if (outcome.awarded) await mirrorAction(entrant.id, action.id);
+  return {
+    ok: true as const,
+    awarded: outcome.awarded,
     entries: await entrantTotal(entrant.id),
   };
 }

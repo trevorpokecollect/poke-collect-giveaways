@@ -1,4 +1,5 @@
 import type { ActionType } from "@prisma/client";
+import { isWhatnotStep } from "./whatnot-username";
 import { z } from "zod";
 import { purchaseRulesSchema, type PurchaseRules } from "./entries/rules";
 import {
@@ -763,6 +764,10 @@ export function generateOfficialRules(values: CampaignFormValues): string {
         }${a.type === "REFERRAL" ? " per verified referral" : ""}`,
     );
   const dailyTasks = actions.some((a) => a.config.daily);
+  // The Whatnot step asks for the username the entrant signed up with.
+  const whatnot = actions.some(
+    (a) => a.mandatory && isWhatnotStep({ type: a.type, config: a.config }),
+  );
   // Free steps every entrant must also complete before their entries count in a drawing.
   const steps = [
     values.settings.requireEmailConsent
@@ -816,6 +821,9 @@ export function generateOfficialRules(values: CampaignFormValues): string {
         : "",
       steps.length
         ? `To complete an entry, entrants must also ${steps.join(" and ")}. These steps are free. Entries count in a drawing only once they are done.`
+        : "",
+      whatnot
+        ? `Whatnot step. Online entry requires a free Whatnot account: open the Sponsor's Whatnot invite link on the giveaway page, sign up for Whatnot, then type the Whatnot username you signed up with. Creating a Whatnot account is free and no purchase on Whatnot is required. Limit one Whatnot username per entrant, and a username already linked to another entrant can't be used. The Sponsor may view the public Whatnot profile of a username entered to check entries.${amoe ? " Entrants who use the free alternate method of entry do not need a Whatnot account." : ""}`
         : "",
       ways.length ? `Bonus entries are available for:\n${ways.join("\n")}` : "",
       dailyTasks

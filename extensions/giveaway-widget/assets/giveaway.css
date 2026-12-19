@@ -216,6 +216,13 @@ textarea.pcg__input { height: auto; padding: 12px 16px; }
 .pcg__socials:has(> .pcg__socials-req:first-child) > li:last-child:nth-child(odd):not(.pcg__socials-req) { grid-column: auto; }
 .pcg__socials:has(> .pcg__socials-req:first-child) > li:last-child:nth-child(even):not(.pcg__socials-req) { grid-column: 1 / -1; }
 .pcg__soc-name small.pcg__soc-req { display: block; margin-top: 2px; font-size: 11px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; opacity: 0.85; }
+/* Whatnot step: username box under the invite button, and the "open the invite" link once done. */
+.pcg__wn { margin-top: 4px; padding: 12px; border-radius: 14px; background: rgba(255, 225, 29, 0.08); border: 1px solid rgba(255, 225, 29, 0.35); }
+.pcg__wn .pcg__question { color: #fff; font-size: 14px; font-weight: 800; }
+.pcg[data-pcg] .pcg__wn .pcg__wn-input { height: 46px; font-size: 16px; }
+.pcg__wn .pcg__btn { flex: none; white-space: nowrap; }
+.pcg__wn-again { margin: 2px 2px 0; }
+.pcg__linkbtn { padding: 0; border: 0; background: none; color: #ffe11d; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
 .pcg__req { margin-left: 4px; color: var(--pcg-yellow); font-size: 12px; font-weight: 800; white-space: nowrap; }
 .pcg__soc {
   --c: #2a2a31; --c2: #16161b; --ink: #fff;

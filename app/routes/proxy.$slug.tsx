@@ -33,6 +33,7 @@ import {
 } from "../lib/storefront/landing.server";
 import { shopPromo } from "../lib/storefront/shop-promo.server";
 import { burstCache } from "../lib/storefront/burst-cache";
+import { whatnotNameRequired } from "../lib/whatnot-username";
 import { liveCampaignShared } from "../lib/storefront/live-campaign.server";
 import {
   customerGid,
@@ -187,6 +188,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     linked: pub.linked,
     campaign: pub.campaign,
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY ?? null,
+    // The Whatnot step asks for the username they signed up with (GIVEAWAY_WHATNOT_USERNAME=off: a tap counts).
+    whatnotNameNeeded: whatnotNameRequired(),
     customer,
     entrant: token ? await entrantState(token) : null,
     daily: pub.daily && mine ? { ...pub.daily, ...mine } : pub.daily,
@@ -296,6 +299,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
           network: str("network"),
           phone: str("phone"),
           consent: body.consent === true,
+          username: str("username"),
         },
       );
       return result.ok ? json(result) : json(result, 400);

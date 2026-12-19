@@ -8,6 +8,11 @@ import {
   vi,
 } from "vitest";
 
+// The Whatnot step needs a username (see whatnot-username.integration.test.ts).
+const wn = () => ({
+  username: `trainer${Math.random().toString(36).slice(2, 10)}`,
+});
+
 vi.mock("../app/shopify.server", () => ({ unauthenticated: {} }));
 
 // "Submit A Buylist" pays only when the buylist app reports a real submission (its API faked).
@@ -78,7 +83,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await completeAction(
         token,
         c.actions.find((a) => a.label === "Whatnot")!.id,
-        {},
+        wn(),
       );
       process.env.BUYLIST_VERIFY_URL =
         "https://buylist.test/api/giveaway/buylist-submitted";
