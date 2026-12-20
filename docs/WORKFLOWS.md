@@ -34,7 +34,10 @@ Local `npm run dev` (Shopify CLI tunnel) is not used day-to-day; work is verifie
    - Cloud container only: local Postgres on port 5433 (`/home/claude/.pgtest`); if down, remove
      `/tmp/.s.PGSQL.5433.lock` and `/home/claude/.pgtest/data/postmaster.pid`, then
      `pg_ctl -D /home/claude/.pgtest/data -o '-p 5433 -k /tmp' -w start` as user `claude`; `npx prisma migrate deploy`.
-6. Commit with a descriptive message and push `main`. **Pushing does not deploy.**
+6. Commit with a descriptive message and push `main`. **Pushing `main` auto-deploys Railway** (seen 2026-12-20: dd44801
+   built right after the push). Only push app code to `main` after Trevor's "deploy"; keep work on a branch until then.
+   Push the branch first, then on "deploy" merge to `main` and run `shopify app deploy` right after, so the old widget
+   isn't talking to the new server for long.
 
 ## Deploy (only on Trevor's explicit "deploy")
 - **Backend/admin (Railway)**: done by the cloud project thread with Railway MCP `connect-service-source`

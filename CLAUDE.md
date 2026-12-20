@@ -49,8 +49,8 @@ Checkout UI extension `extensions/giveaway-thank-you` · Resend (email) · Klavi
   `npx vitest run` (with `DATABASE_URL` for integration tests; 159 tests at 8af9e1e), `npx prettier --write` touched files.
   Tests importing anything that pulls in `app/shopify.server.ts` must `vi.mock("../app/shopify.server", …)`.
 - **Roles**: the cloud project thread writes app code, pushes `main` and deploys Railway; Trevor's Mac only runs
-  `shopify app deploy`, store checks and listings unless Trevor assigns it a build. **Pushing `main` does not deploy**;
-  Railway deploys via Railway MCP `connect-service-source`, only after Trevor says "deploy". Coordinate before editing —
+  `shopify app deploy`, store checks and listings unless Trevor assigns it a build. **Pushing `main` auto-deploys Railway**
+  (keep unreleased code on a branch; merge to `main` only after Trevor says "deploy"). Coordinate before editing —
   both sessions built the same feature twice.
 - After a change that affects customers/staff, update `docs/CURRENT_STATUS.md` (and the Staff Guide, see WORKFLOWS).
 

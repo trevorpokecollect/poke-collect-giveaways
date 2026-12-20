@@ -17,7 +17,7 @@ deployed `8af9e1e` (SUCCESS)._
 - **Monthly**: still on GiveawayNinja (/pages/monthly-giveaway, "30th Celebration UPC Case", draw Nov 1). The app has a
   one-click preset `New monthly (GiveawayNinja setup)` (`/app/campaigns/new?type=monthly`), not yet created/migrated.
 
-## Whatnot username step (BUILT 2026-12-19, branch `claude/whatnot-username`, NOT deployed — waiting on Trevor's "deploy")
+## Whatnot username step (LIVE 2026-12-20 ~10:25 AM CT: Railway dd44801 + Shopify app version poke-collect-giveaways-43)
 - Why: many people tapped the Whatnot invite, got +100 and never finished signing up (referral sign-ups ~40% of taps).
 - Widget: tapping "Follow Us On Whatnot" only opens the invite (whatnot.com/invite/pokecollectcards). Under it: "Signed
   Up? Type Your Whatnot Username" + "Unlock Entry" (Enter works; 16px input so iPhone doesn't zoom) and the note "Use the
@@ -34,7 +34,10 @@ deployed `8af9e1e` (SUCCESS)._
 - Columns `whatnotCheck`, `whatnotCheckNote`, `whatnotCheckedAt` reserved for a later reporting-only sample check.
 - Free alternate method of entry (ALTERNATE_ENTRY) now counts as having done the required steps, so it never needs Whatnot.
 - Rules generator adds a "Whatnot step" paragraph (free account, username, one per username, we may view the public profile).
-- Deploy: migration `20261219160000_whatnot_username` (nullable columns + unique index only), Railway, then `shopify app deploy`.
+- Deployed: migration `20261219160000_whatnot_username` (nullable columns + unique index only) ran on Railway; widget v43.
+- Live text updated 12/20: website chat bot Q&A, Staff Guide (Quick Answer + off switch + What's New), official rules
+  Whatnot paragraph, privacy policy "Giveaway information" (see /mnt/project-files/giveaway-whatnot-username/).
+- No mail-in/AMOE on the live daily giveaway (Trevor chose 12/19): every online entry needs a free Whatnot account.
 
 ## Faster storefront: bot check loads on use (LIVE 2026-11-29 ~7:05 PM CT: Railway 971c7f1 + Shopify app version poke-collect-giveaways-42, PR #33)
 - The daily popup embed and giveaway block no longer load Cloudflare Turnstile (~2 MB) on every page. giveaway.js loads it when a sign-up form scrolls into view, the popup opens, or someone taps into the form. Submit still waits up to 8 s for the token.
