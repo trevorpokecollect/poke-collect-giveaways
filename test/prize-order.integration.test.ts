@@ -9,6 +9,17 @@ const admin = {
       calls.push({ query, variables: opts?.variables });
       if (query.includes("currencyCode"))
         return Response.json({ data: { shop: { currencyCode: "USD" } } });
+      // win1@ already has a Shopify customer; everyone else is new.
+      if (query.includes("PrizeCustomer"))
+        return Response.json({
+          data: {
+            customers: {
+              nodes: String(opts?.variables?.q).includes("win1@")
+                ? [{ id: "gid://shopify/Customer/77" }]
+                : [],
+            },
+          },
+        });
       if (query.includes("orderCancel"))
         return Response.json({
           data: { orderCancel: { orderCancelUserErrors: [] } },
@@ -152,6 +163,13 @@ describe.skipIf(!process.env.DATABASE_URL)(
         countryCode: "US",
         provinceCode: "TX",
       });
+      // Links the existing customer without editing them (no write_customers needed, and
+      // their saved default address stays as it is).
+      expect(
+        (create.variables!.order as { customer: unknown; email?: string })
+          .customer,
+      ).toEqual({ toAssociate: { id: "gid://shopify/Customer/77" } });
+      expect(create.variables!.order).not.toHaveProperty("email");
       expect(create.variables!.options).toMatchObject({
         inventoryBehaviour: "BYPASS",
       });
@@ -189,6 +207,19 @@ describe.skipIf(!process.env.DATABASE_URL)(
         form,
       });
       expect(res).toMatchObject({ ok: true, message: "Order #1001 created." });
+      // No customer yet for win2@: one is created with just email + name.
+      const create = calls
+        .filter((c) => c.query.includes("orderCreate"))
+        .pop()!;
+      expect(
+        (create.variables!.order as { customer: unknown }).customer,
+      ).toEqual({
+        toUpsert: {
+          email: "win2@example.com",
+          firstName: "Ash",
+          lastName: "Ketchum",
+        },
+      });
     });
 
     it("Redo Order makes a new order and quietly cancels the old one", async () => {

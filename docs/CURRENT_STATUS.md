@@ -17,6 +17,17 @@ deployed `8af9e1e` (SUCCESS)._
 - **Monthly**: still on GiveawayNinja (/pages/monthly-giveaway, "30th Celebration UPC Case", draw Nov 1). The app has a
   one-click preset `New monthly (GiveawayNinja setup)` (`/app/campaigns/new?type=monthly`), not yet created/migrated.
 
+## Prize orders link customers without editing them (PR pending, 2026-12-21; needs Trevor's "deploy", Railway only)
+- Why: Shopify email 12/21: from **Feb 1, 2027** an app without `write_customers` may not change an existing customer
+  (default address included) when it creates an order. Our $0 daily prize order sent the winner's `email` + shipping
+  address, which let Shopify update an existing customer's default address to the prize address.
+- Fix (`app/lib/prize-order.server.ts`): before `orderCreate`, look up the customer by email (`read_customers`). Existing
+  customer → `customer.toAssociate { id }` (link only). No customer → `customer.toUpsert { email, firstName, lastName }`
+  (creates them; no address). The prize address stays on the order's shipping address only. No new scope, no Shopify
+  deploy, no store approval. If the lookup fails the order isn't made (claim still saved; staff use Create Order).
+- Chosen over adding `write_customers`: the app never needs to edit customers, and a winner's saved address shouldn't
+  change because of a prize.
+
 ## Whatnot username step (LIVE 2026-12-20 ~10:25 AM CT: Railway dd44801 + Shopify app version poke-collect-giveaways-43)
 - Why: many people tapped the Whatnot invite, got +100 and never finished signing up (referral sign-ups ~40% of taps).
 - Widget: tapping "Follow Us On Whatnot" only opens the invite (whatnot.com/invite/pokecollectcards). Under it: "Signed
