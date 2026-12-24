@@ -10,7 +10,7 @@ import {
   suggestEmail,
 } from "../bot/email";
 import { hashId, subnetOf } from "../bot/fingerprint.server";
-import { isLimited } from "../bot/rate-limit.server";
+import { hit, isLimited } from "../bot/rate-limit.server";
 import {
   SIGNAL_WEIGHTS,
   decide,
@@ -203,7 +203,7 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
       campaignId_emailNormalized: { campaignId: campaign.id, emailNormalized },
     },
   });
-  if (existing) return returning(campaign, existing, email);
+  if (existing) return returning(campaign, existing, email, input);
 
   const signals: Signal[] = [];
   if (!input.signedInCustomer) {
@@ -354,12 +354,34 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
   };
 }
 
+/**
+ * Email codes per entrant in a rolling hour. Re-typing an email that already entered sends a new
+ * code each time, so without this anyone could flood an inbox (Dec 2026: 13 codes to support@ in
+ * one night). Without a passed human check only one code an hour goes out.
+ */
+export const CODE_LIMITS = { perHour: 3, perHourUnchecked: 1 };
+const TOO_MANY_CODES =
+  "We've already sent a code to this email. Check your inbox and spam folder, or try again in an hour.";
+
 // Sends the email code; an address the mail provider refuses gets a "check your email" error
 // instead of a 500.
 async function sendCode(
   entrant: { id: string; email: string },
   campaignTitle: string,
+  opts: { humanChecked?: boolean } = {},
 ): Promise<SignupResult | null> {
+  const sent = await hit(`otp:send:${entrant.id}`, 3600);
+  const unchecked = opts.humanChecked === false;
+  const uncheckedSent = unchecked
+    ? await hit(`otp:send-unchecked:${entrant.id}`, 3600)
+    : 0;
+  if (
+    sent > CODE_LIMITS.perHour ||
+    uncheckedSent > CODE_LIMITS.perHourUnchecked
+  ) {
+    console.warn("[signup] email code limit", { entrantId: entrant.id });
+    return { ok: false, error: TOO_MANY_CODES, status: 429 };
+  }
   try {
     await issueOtp(entrant, campaignTitle);
     return null;
@@ -385,9 +407,34 @@ async function returning(
   campaign: Campaign,
   entrant: Entrant,
   rawEmail: string,
+  input: SignupInput,
 ): Promise<SignupResult> {
   if (entrant.status === "DISQUALIFIED") {
     return { ok: false, error: "We couldn't accept this entry.", status: 403 };
+  }
+  // Re-sending a code to an email that already entered gets the same human check as a new
+  // sign-up. Only an invalid token refuses (bot rule); a missing one still gets a code but
+  // falls under the tighter hourly limit in sendCode.
+  let humanChecked = true;
+  if (!input.signedInCustomer) {
+    const turnstile = await verifyTurnstile(input.turnstileToken, input.ip);
+    if (!turnstile.success) {
+      const signal = turnstileSignal(turnstile.errorCodes);
+      if (signal.code === "turnstile_failed") {
+        console.warn("signup blocked", {
+          campaign: campaign.slug,
+          score: SIGNAL_WEIGHTS.turnstile_failed,
+          signals: ["turnstile_failed(returning)"],
+        });
+        return {
+          ok: false,
+          error: "We couldn't accept this entry.",
+          status: 403,
+        };
+      }
+      humanChecked = false;
+    }
+    if (input.honeypot) humanChecked = false;
   }
   if (entrant.email.toLowerCase() !== rawEmail.toLowerCase()) {
     await db.riskSignal.create({
@@ -400,7 +447,7 @@ async function returning(
     });
   }
   // Returning visitors must prove they own the inbox before getting a token back.
-  const failed = await sendCode(entrant, campaign.title);
+  const failed = await sendCode(entrant, campaign.title, { humanChecked });
   if (failed) return failed;
   return {
     ok: true,

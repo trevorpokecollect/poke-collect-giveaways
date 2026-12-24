@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { ActionType, Campaign } from "@prisma/client";
 import db from "../../db.server";
 import { normalizeEmail } from "../bot/email";
-import { hit } from "../bot/rate-limit.server";
+import { countHits, hit } from "../bot/rate-limit.server";
 import { checkOtp } from "../otp.server";
 import { issueEntrantToken, readEntrantToken } from "../token.server";
 import { award, entrantTotal } from "./ledger.server";
@@ -112,6 +112,11 @@ export function dailyTaskState(
   };
 }
 
+export const MAX_WRONG_CODES_PER_DAY = 10;
+const CODE_MISMATCH = "That code didn't match. Check your email and try again.";
+const TOO_MANY_WRONG =
+  "Too many wrong codes for this email. Please try again tomorrow.";
+
 export async function verifyEntrant(
   shop: string,
   campaignSlug: string,
@@ -129,11 +134,17 @@ export async function verifyEntrant(
       },
     },
   });
-  if (!entrant || !(await checkOtp(entrant.id, code))) {
-    return {
-      ok: false as const,
-      error: "That code didn't match. Check your email and try again.",
-    };
+  if (!entrant) return { ok: false as const, error: CODE_MISMATCH };
+  // Each code allows 5 tries, but new codes can be requested, so wrong guesses are also capped
+  // per email per day.
+  const failKey = `otp:fail:${entrant.id}`;
+  if ((await countHits(failKey, 86_400)) >= MAX_WRONG_CODES_PER_DAY) {
+    console.warn("[verify] wrong code limit", { entrantId: entrant.id });
+    return { ok: false as const, error: TOO_MANY_WRONG };
+  }
+  if (!(await checkOtp(entrant.id, code))) {
+    await hit(failKey, 86_400);
+    return { ok: false as const, error: CODE_MISMATCH };
   }
   if (entrant.status === "PENDING_VERIFICATION") await activate(entrant.id);
   // A returning entrant who confirmed their email is entering again: put them in today's draw.
