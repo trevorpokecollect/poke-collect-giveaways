@@ -9,6 +9,12 @@ import { prizeItems } from "./bundles";
 // prize is created in Shopify so it ships through the normal fulfillment list. The unit is
 // already reserved for the prize, so the order leaves inventory alone (BYPASS); "Mark Sent"
 // still removes the reserved unit, as before.
+//
+// Customers: from Feb 1, 2027 Shopify refuses orders that would change an existing customer
+// (their default address included) unless the app has write_customers. Prize orders only
+// *link* to the winner's customer: an existing one by id (customer.toAssociate), or a new
+// one created with just email + name (customer.toUpsert). The prize address goes on the
+// order's shipping address only, so a winner's saved default address is never replaced.
 
 const ORDER_CREATE = `#graphql
   mutation PrizeOrder($order: OrderCreateOrderInput!, $options: OrderCreateOptionsInput) {
@@ -28,9 +34,43 @@ const ORDER_CANCEL = `#graphql
 const SHOP_CURRENCY = `#graphql
   query { shop { currencyCode } }`;
 
+const CUSTOMER_BY_EMAIL = `#graphql
+  query PrizeCustomer($q: String!) {
+    customers(first: 1, query: $q) { nodes { id } }
+  }`;
+
+/** The orderCreate `customer` input: link an existing customer, never edit one. */
+export function prizeOrderCustomer(
+  email: string,
+  name: string,
+  existingCustomerId: string | null,
+) {
+  return existingCustomerId
+    ? { toAssociate: { id: existingCustomerId } }
+    : { toUpsert: { email, ...splitName(name) } };
+}
+
+/** The Shopify customer id for this email, or null when there's no customer yet. */
+async function findCustomerId(api: AdminApiContext, email: string) {
+  const res = await api.graphql(CUSTOMER_BY_EMAIL, {
+    variables: { q: `email:"${email.replace(/"/g, "")}"` },
+  });
+  const json = (await res.json()) as {
+    data?: { customers?: { nodes: { id: string }[] } };
+    errors?: unknown;
+  };
+  if (json.errors || !json.data?.customers)
+    throw new Error(
+      `Couldn't look up the winner's Shopify customer: ${JSON.stringify(json.errors)}`,
+    );
+  return json.data.customers.nodes[0]?.id ?? null;
+}
+
 /** The orderCreate input for a claimed daily prize (pure, so it can be tested). */
 export function prizeOrderInput(opts: {
   email: string;
+  /** The winner's existing Shopify customer (linked, never edited); null = new customer. */
+  customerId?: string | null;
   claim: ClaimData;
   variantId: string;
   /** Bundle prizes: every variant with its quantity (overrides variantId). */
@@ -54,7 +94,7 @@ export function prizeOrderInput(opts: {
     .filter(Boolean)
     .join(", ");
   return {
-    email: opts.email,
+    customer: prizeOrderCustomer(opts.email, c.name, opts.customerId ?? null),
     financialStatus: "PAID",
     tags: ["Giveaway Prize"],
     note: `Daily giveaway prize (${opts.prizeTitle}) from ${opts.giveawayTitle}, draw ${opts.drawDate}. Ship to: ${address}`,
@@ -117,10 +157,12 @@ export async function createPrizeOrder(
     admin ?? (await unauthenticated.admin(winner.draw.campaign.shop)).admin;
   const shop = await (await api.graphql(SHOP_CURRENCY)).json();
   const currencyCode = shop.data?.shop?.currencyCode ?? "USD";
+  const customerId = await findCustomerId(api, winner.entrant.email);
   const res = await api.graphql(ORDER_CREATE, {
     variables: {
       order: prizeOrderInput({
         email: winner.entrant.email,
+        customerId,
         claim,
         variantId: prize.variantId,
         lines: prizeItems(prize.items)?.map((i) => ({
