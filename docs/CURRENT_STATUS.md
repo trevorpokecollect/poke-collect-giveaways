@@ -17,6 +17,20 @@ deployed `8af9e1e` (SUCCESS)._
 - **Monthly**: still on GiveawayNinja (/pages/monthly-giveaway, "30th Celebration UPC Case", draw Nov 1). The app has a
   one-click preset `New monthly (GiveawayNinja setup)` (`/app/campaigns/new?type=monthly`), not yet created/migrated.
 
+## Whatnot step: invite first, username after (2026-12-26, branch `claude/whatnot-invite-first`)
+- Why (Trevor 12/26): "if anything lets you type a username before clicking the whatnot link, that's the problem".
+- Widget: until the step is done its button reads "Join Whatnot, Get $25" (bigger, same invite link, same +100). The
+  username box ("Signed Up? Type Your Whatnot Username") opens after a tap on it; before that a short note says what to do.
+  The tap is remembered per browser by the follow-click key (`pcg:fc:<slug>:<action id>` in localStorage), so the box is
+  there after a reload, and people who tapped before this change see it right away. Storage blocked: it opens in memory.
+  Signed-out visitors still get "Enter your email first". Once done, the button shows the merchant's label again.
+- Server: nothing about claiming changed. A name sent without a tap is NOT refused, so a blocked browser is never locked out.
+  State JSON adds `whatnotInviteFirst` and `whatnotCredit` (`app/lib/whatnot-username.ts`).
+- Railway variables, no code deploy: `GIVEAWAY_WHATNOT_INVITE_FIRST=off` shows the box right away again;
+  `GIVEAWAY_WHATNOT_CREDIT=15` changes the amount on the button (`off` = plain "Join Whatnot").
+- No database change. Needs Railway + `shopify app deploy` (widget). The old widget works with the new server and the
+  new widget with the old one (it then says "Join Whatnot" without the amount).
+
 ## Whatnot username step (LIVE 2026-12-20 ~10:25 AM CT: Railway dd44801 + Shopify app version poke-collect-giveaways-43)
 - Why: many people tapped the Whatnot invite, got +100 and never finished signing up (referral sign-ups ~40% of taps).
 - Widget: tapping "Follow Us On Whatnot" only opens the invite (whatnot.com/invite/pokecollectcards). Under it: "Signed

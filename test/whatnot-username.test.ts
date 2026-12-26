@@ -4,6 +4,8 @@ import {
   cleanWhatnotUsername,
   isWhatnotStep,
   WHATNOT_NAME_ERRORS,
+  whatnotCredit,
+  whatnotInviteFirst,
   whatnotNameRequired,
 } from "../app/lib/whatnot-username";
 
@@ -95,5 +97,27 @@ describe("whatnotNameRequired", () => {
     expect(whatnotNameRequired({ GIVEAWAY_WHATNOT_USERNAME: "on" })).toBe(true);
     for (const v of ["off", "OFF", " false ", "0", "no"])
       expect(whatnotNameRequired({ GIVEAWAY_WHATNOT_USERNAME: v })).toBe(false);
+  });
+});
+
+describe("whatnotInviteFirst", () => {
+  it("is on unless GIVEAWAY_WHATNOT_INVITE_FIRST is off", () => {
+    expect(whatnotInviteFirst({})).toBe(true);
+    expect(whatnotInviteFirst({ GIVEAWAY_WHATNOT_INVITE_FIRST: "on" })).toBe(
+      true,
+    );
+    for (const v of ["off", "OFF", " false ", "0", "no"])
+      expect(whatnotInviteFirst({ GIVEAWAY_WHATNOT_INVITE_FIRST: v })).toBe(
+        false,
+      );
+  });
+});
+
+describe("whatnotCredit", () => {
+  it("is $25 unless GIVEAWAY_WHATNOT_CREDIT says otherwise", () => {
+    expect(whatnotCredit({})).toBe(25);
+    expect(whatnotCredit({ GIVEAWAY_WHATNOT_CREDIT: " 15 " })).toBe(15);
+    for (const v of ["off", "0", "-5", "12.5", "$25", "9999"])
+      expect(whatnotCredit({ GIVEAWAY_WHATNOT_CREDIT: v })).toBe(null);
   });
 });

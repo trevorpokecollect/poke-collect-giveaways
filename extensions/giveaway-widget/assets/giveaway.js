@@ -112,6 +112,8 @@
     for (var i = 0; i < PLATFORMS.length; i++) if (PLATFORMS[i][1].test(host)) return PLATFORMS[i][0];
     return a.type === "SOCIAL_FOLLOW" ? "other" : null;
   }
+  // The giveaway's Whatnot step: a one-time follow pointing at whatnot.com (same rule as app/lib/whatnot-username.ts).
+  function isWhatnotStep(a) { return a.type === "SOCIAL_FOLLOW" && platformOf(a) === "whatnot" && !(a.config && a.config.daily); }
   // Cardbit (sister site) tasks: any follow/visit action whose label or link names Cardbit shows the
   // Cardbit emblem, with a small badge for the network. One pointing at cardbit.com itself (the
   // Founder waitlist) gets the full Cardbit look; as the last odd tile it already spans the row.
@@ -589,13 +591,16 @@
     ]);
   };
 
+  // Where this browser remembers the last day it tapped a follow button.
+  Widget.prototype.followKey = function (a) { return "pcg:fc:" + this.slug + ":" + a.id; };
+
   // Counts a follow-button click for the daily click report (Whatnot follows stand in for
   // Whatnot sign-ups in the ad report). Fire-and-forget, once per button per browser per day;
   // runs after the link has opened and never throws.
   Widget.prototype.followClick = function (a) {
     try {
       if (!platformOf(a)) return;
-      var key = "pcg:fc:" + this.slug + ":" + a.id;
+      var key = this.followKey(a);
       var today = new Date().toDateString();
       if (store(key) === today) return;
       store(key, today);
@@ -626,29 +631,61 @@
       var isLocked = locked && !a.mandatory;
       var error = el("p", { class: "pcg__error", role: "alert" });
       // The Whatnot step: tapping only opens the invite; the username they signed up with unlocks it.
-      var whatnotStep = platform === "whatnot" && a.type === "SOCIAL_FOLLOW" && !(a.config && a.config.daily);
+      var whatnotStep = isWhatnotStep(a);
       var needName = whatnotStep && !!(self.data && self.data.whatnotNameNeeded);
+      var label = needName && !finished ? self.whatnotJoinLabel() : tc(a.label);
+      var nameSlot = entrant && needName && !finished ? self.whatnotNameSlot(a, error) : null;
       var pts = el("span", { class: "pcg__soc-pts" }, finished ? [icon("check"), document.createTextNode(" +" + a.entries)] : [document.createTextNode("+" + a.entries)]);
       var btn = el("button", {
-        class: "pcg__soc pcg__soc--" + platform + (cardbit ? " pcg__soc--cb" + (platform === "other" ? " pcg__soc--cardbit" : "") : "") + (finished ? " pcg__soc--done" : "") + (a.mandatory ? " pcg__soc--req" : ""),
+        class: "pcg__soc pcg__soc--" + platform + (cardbit ? " pcg__soc--cb" + (platform === "other" ? " pcg__soc--cardbit" : "") : "") + (finished ? " pcg__soc--done" : "") + (a.mandatory ? " pcg__soc--req" : "") + (needName && !finished ? " pcg__soc--join" : ""),
         type: "button",
-        "aria-label": a.label + ", " + (finished ? "done, " : "") + entriesText(a.entries),
+        "aria-label": (needName && !finished ? label : a.label) + ", " + (finished ? "done, " : "") + entriesText(a.entries),
         onclick: function () {
           var url = (a.config && a.config.url) || a.url;
           if (!entrant) { self.focusEmail("Enter your email first, then tap to earn " + entriesText(a.entries) + "."); return; }
           if (url) { openExternal(url); self.followClick(a); }
           if (finished) return;
           if (isLocked) { error.textContent = "Complete the required step first to unlock this one."; return; }
-          if (needName) return;
+          if (needName) { if (nameSlot) nameSlot.open(); return; }
           self.submitAction(a, {}, { error: error, button: btn }).catch(function () {});
         },
       }, [cardbit ? cardbitIcon(platform) : icon(platform), el("span", { class: "pcg__soc-name" }, [
-        tc(a.label),
+        label,
         a.mandatory && !finished ? el("small", { class: "pcg__soc-req", text: "Required To Enter" }) : null,
       ]), pts]);
-      var extra = entrant && whatnotStep ? (finished ? self.whatnotReopen(a) : needName ? self.whatnotNameForm(a, error) : null) : null;
+      var extra = entrant && whatnotStep ? (finished ? self.whatnotReopen(a) : nameSlot && nameSlot.node) : null;
       return el("li", { class: a.mandatory || extra ? "pcg__socials-req" : null }, [btn, extra, error]);
     }));
+  };
+
+  // "Join Whatnot, Get $25" on the step's button until it's done (the amount comes from the server).
+  Widget.prototype.whatnotJoinLabel = function () {
+    var credit = Number(this.data && this.data.whatnotCredit) || 0;
+    return "Join Whatnot" + (credit > 0 ? ", Get $" + credit : "");
+  };
+
+  // Invite first, username after: the username box waits until this browser has tapped the invite.
+  // A tap counts from the moment it happens, even with storage blocked; followClick() remembers it
+  // for later visits. Only the server's whatnotInviteFirst: false shows the box right away.
+  Widget.prototype.whatnotNameSlot = function (a, error) {
+    var self = this;
+    var tapped = this.whatnotTapped || this.data.whatnotInviteFirst === false || !!store(this.followKey(a));
+    var credit = Number(this.data.whatnotCredit) || 0;
+    var slot = {
+      node: tapped ? this.whatnotNameForm(a, error) : el("p", { class: "pcg__hint pcg__wn-first" }, [
+        credit > 0 ? "New to Whatnot? Our invite gives you $" + credit + " to spend there. " : null,
+        "Then come back here and type your username. Already on Whatnot? Tap the button too.",
+      ]),
+      open: function () {
+        self.whatnotTapped = true;
+        if (tapped) return;
+        tapped = true;
+        var form = self.whatnotNameForm(a, error);
+        slot.node.parentNode.replaceChild(form, slot.node);
+        slot.node = form;
+      },
+    };
+    return slot;
   };
 
   // Under the Whatnot step: the username they signed up with unlocks it (Enter works too).
@@ -1145,7 +1182,7 @@
       nodes = nodes.concat(tasks([
         el("h3", { class: "pcg__subheading", text: "Earn More Entries" }),
         requiredLeft.length
-          ? el("p", { class: "pcg__note pcg__note--nudge", text: "Almost in: " + requiredLeft.map(function (a) { return a.label; }).join(" and ") + " to finish entering. Your entries count once " + plural(requiredLeft.length, "it's", "they're") + " done, and the other tasks unlock." })
+          ? el("p", { class: "pcg__note pcg__note--nudge", text: "Almost in: " + requiredLeft.map(function (a) { return self.data.whatnotNameNeeded && isWhatnotStep(a) ? "join Whatnot and type your username" : a.label; }).join(" and ") + " to finish entering. Your entries count once " + plural(requiredLeft.length, "it's", "they're") + " done, and the other tasks unlock." })
           : null,
         socials.length ? this.socialGrid(socials, entrant, done, requiredLeft.length > 0) : null,
         this.dailyTasksBox(dailyList, entrant),

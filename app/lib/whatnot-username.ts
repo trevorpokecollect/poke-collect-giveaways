@@ -80,6 +80,37 @@ export function isWhatnotStep(action: { type: string; config?: unknown }) {
 export function whatnotNameRequired(
   env: Record<string, string | undefined> = process.env,
 ) {
-  const v = (env.GIVEAWAY_WHATNOT_USERNAME ?? "").trim().toLowerCase();
-  return !["off", "false", "0", "no"].includes(v);
+  return !isOff(env.GIVEAWAY_WHATNOT_USERNAME);
+}
+
+const isOff = (v: string | undefined) =>
+  ["off", "false", "0", "no"].includes((v ?? "").trim().toLowerCase());
+
+/**
+ * Invite first, username after: the widget shows the username box only once the entrant has
+ * tapped the invite. On unless GIVEAWAY_WHATNOT_INVITE_FIRST is set to off, which shows the box
+ * right away again without a deploy. Display only: the server never refuses a name for a missing
+ * tap, because a browser that blocks storage must not lock anyone out.
+ */
+export function whatnotInviteFirst(
+  env: Record<string, string | undefined> = process.env,
+) {
+  return !isOff(env.GIVEAWAY_WHATNOT_INVITE_FIRST);
+}
+
+/** What the invite gives a new Whatnot account, in whole dollars. */
+export const WHATNOT_CREDIT = 25;
+
+/**
+ * The dollars on the step's button ("Join Whatnot, Get $25"), or null for a plain "Join Whatnot".
+ * GIVEAWAY_WHATNOT_CREDIT changes the amount without a deploy when Whatnot's offer changes; off
+ * (or anything that isn't a whole number from 1 to 500) takes it off the button.
+ */
+export function whatnotCredit(
+  env: Record<string, string | undefined> = process.env,
+): number | null {
+  const v = (env.GIVEAWAY_WHATNOT_CREDIT ?? "").trim();
+  if (!v) return WHATNOT_CREDIT;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 500 ? n : null;
 }

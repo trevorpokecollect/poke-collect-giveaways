@@ -33,7 +33,11 @@ import {
 } from "../lib/storefront/landing.server";
 import { shopPromo } from "../lib/storefront/shop-promo.server";
 import { burstCache } from "../lib/storefront/burst-cache";
-import { whatnotNameRequired } from "../lib/whatnot-username";
+import {
+  whatnotCredit,
+  whatnotInviteFirst,
+  whatnotNameRequired,
+} from "../lib/whatnot-username";
 import { liveCampaignShared } from "../lib/storefront/live-campaign.server";
 import {
   customerGid,
@@ -190,6 +194,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY ?? null,
     // The Whatnot step asks for the username they signed up with (GIVEAWAY_WHATNOT_USERNAME=off: a tap counts).
     whatnotNameNeeded: whatnotNameRequired(),
+    // The username box waits for a tap on the invite, and the button names what the invite gives.
+    whatnotInviteFirst: whatnotInviteFirst(),
+    whatnotCredit: whatnotCredit(),
     customer,
     entrant: token ? await entrantState(token) : null,
     daily: pub.daily && mine ? { ...pub.daily, ...mine } : pub.daily,
