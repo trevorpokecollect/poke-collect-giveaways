@@ -17,7 +17,7 @@ deployed `8af9e1e` (SUCCESS)._
 - **Monthly**: still on GiveawayNinja (/pages/monthly-giveaway, "30th Celebration UPC Case", draw Nov 1). The app has a
   one-click preset `New monthly (GiveawayNinja setup)` (`/app/campaigns/new?type=monthly`), not yet created/migrated.
 
-## Whatnot step: invite first, username after (2026-12-26, branch `claude/whatnot-invite-first`)
+## Whatnot step: invite first, username after (LIVE 2026-12-26 1:17 PM CT: Railway 7727154 + Shopify app version poke-collect-giveaways-44)
 - Why (Trevor 12/26): "if anything lets you type a username before clicking the whatnot link, that's the problem".
 - Widget: until the step is done its button reads "Join Whatnot, Get $25" (bigger, same invite link, same +100). The
   username box ("Signed Up? Type Your Whatnot Username") opens after a tap on it; before that a short note says what to do.
@@ -28,8 +28,12 @@ deployed `8af9e1e` (SUCCESS)._
   State JSON adds `whatnotInviteFirst` and `whatnotCredit` (`app/lib/whatnot-username.ts`).
 - Railway variables, no code deploy: `GIVEAWAY_WHATNOT_INVITE_FIRST=off` shows the box right away again;
   `GIVEAWAY_WHATNOT_CREDIT=15` changes the amount on the button (`off` = plain "Join Whatnot").
-- No database change. Needs Railway + `shopify app deploy` (widget). The old widget works with the new server and the
-  new widget with the old one (it then says "Join Whatnot" without the amount).
+- No database change. The old widget works with the new server and the new widget with the old one (it then says
+  "Join Whatnot" without the amount).
+- Checked live: hosted page and popup both run v44 (label, box hidden before the tap, open after). Not tested: a real
+  phone with the Whatnot app, a real sign-up.
+- The Mac's `~/Documents/poke-collect-giveaways` was stuck in iCloud at dd44801, so v44 was released from a fresh clone
+  outside iCloud. Don't deploy from the Documents folder until `git pull` works there; a clone + `npm ci` is enough.
 
 ## Whatnot username step (LIVE 2026-12-20 ~10:25 AM CT: Railway dd44801 + Shopify app version poke-collect-giveaways-43)
 - Why: many people tapped the Whatnot invite, got +100 and never finished signing up (referral sign-ups ~40% of taps).

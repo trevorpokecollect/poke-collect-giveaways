@@ -47,7 +47,7 @@ Local `npm run dev` (Shopify CLI tunnel) is not used day-to-day; work is verifie
   `list-deployments`, then `get-logs` filter `migration` or `@level:error`. Builds take ~1–4 min.
 - **Theme/checkout extensions + app config/scopes (Shopify)**: from the Mac, run as its own command:
   `cd ~/Documents/poke-collect-giveaways && git pull origin main && npx --yes @shopify/cli@latest app deploy --allow-updates`
-  → reports "poke-collect-giveaways-N" (latest known: **v26**). The Mac's auto-mode safety check treats this as a production
+  → reports "poke-collect-giveaways-N" (latest known: **v44**, 2026-12-26). The Mac's auto-mode safety check treats this as a production
   deploy; it runs only after Trevor says "deploy" in the current turn.
 - Widget changes (`extensions/giveaway-widget/*`) reach the storefront only after `shopify app deploy` from the Mac;
   the hosted page also needs the Railway deploy (it inlines the assets). Admin/server-only changes need only Railway.
